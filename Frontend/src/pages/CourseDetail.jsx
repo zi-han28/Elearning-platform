@@ -7,14 +7,19 @@ import { ACCESS_TOKEN } from "../constants";
 
 function CourseDetail() {
     const { slug } = useParams();
-    const [course, setCourse] = useState(null)
+    const [course, setCourse] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [enrolled, setEnrolled] = useState(false);
+    const [students, setStudents] = useState(null);
+    const [enrollError, setEnrollError] = useState("");
     const [error, setError] = useState("");
     const navigate = useNavigate()
     const token = localStorage.getItem(ACCESS_TOKEN);
     const currentUserId = token ? jwtDecode(token).user_id : null;
     const isOwner = currentUserId != null && String(course?.teacher?.id) === String(currentUserId);
+    const isTeacher = token ? jwtDecode(token).is_teacher : false;
+    const isStudent = Boolean(token) && !isTeacher;
 
     const handleDeleteSubmit = async(e) =>{
         if (!window.confirm(`Delete "${course.title}"?`)) return;
@@ -26,6 +31,24 @@ function CourseDetail() {
         }
         
     }
+
+    const handleEnrollSubmit = async(student) =>{
+        if (saving || enrolled) return;
+        setSaving(true);
+        setEnrollError("");
+        try{
+            await api.post(`/api/courses/${course.id}/enroll/`)
+            setEnrolled(true);
+        }catch(err){
+            if (err.response?.status === 400) {
+                setEnrolled(true);
+            }else {
+            setEnrollError("Could not enroll in this course. Please try again.");
+            }
+        }finally {
+        setSaving(false);
+    }
+};
 
     const handleModuleDelete = async (module) => {
         if (!window.confirm(`Delete module "${module.title}"?`)) return;
@@ -44,7 +67,11 @@ function CourseDetail() {
 
         api.get(`/api/courses/${slug}/`)
             .then((res) => {
-                if (!cancelled) setCourse(res.data);
+                if (!cancelled){
+                    setCourse(res.data);
+                    setEnrolled(Boolean(res.data.enrolled));
+                    setStudents(res.data.enrolled_students)
+                } 
             })
             .catch((err) => {
                 if (cancelled) return;
@@ -80,14 +107,33 @@ function CourseDetail() {
             <Link to="/" className="btn btn-link mb-3">&larr; Back to courses</Link>
 
             <div className="card">
-                {course.course_picture && (
-                    <img
-                        src={course.course_picture}
-                        alt={course.title}
-                        className="img-thumbnail justify-content-center" 
-                        style={{ maxHeight: 300, width:'18rem', }}
-                    />
-                )}
+                <div class="row justify-content-end">
+                    <div className="card-body col-4 align">
+                        {course.course_picture && (
+                        <img
+                            src={course.course_picture}
+                            alt={course.title}
+                            className="img-thumbnail justify-content-center" 
+                            style={{ maxHeight: 300, width:'18rem', objectFit: 'cover'}}
+                        />
+                    )}
+                    </div>
+                    {isOwner &&(
+                        <div className="card col-3 d-flex me-3">
+                            <div className="card-header">
+                                <h4 className="mb-0">Enrolled Students ({students.length})</h4>
+                            </div>
+                            <ul className="list-group list-group-flush">
+                                {students.map((s) => (
+                                    <li key={s.id} className="list-group-item d-flex justify-content-between align-items-center">
+                                        <span>{s.username}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </div>
+                
                 <div className="card-body">
                     <div className="justify-content-between align-items-start">
                         <h2 className="card-title">{course.title}</h2>
@@ -106,10 +152,11 @@ function CourseDetail() {
                         <Link to={`/courses/${course.slug}/chat`} className="btn btn-outline-info w-100">
                             Course Discussion
                         </Link>
-                        {course.enrolled && (
-                            <span className="badge bg-success align-self-center">
-                                Enrolled
-                            </span>
+                        {isStudent && (
+                            enrolled ? <span className="badge bg-success align-self-center">Enrolled</span>
+                                : <button className="btn btn-primary" onClick={handleEnrollSubmit} disabled={saving}>
+                                    {saving ? "Enrolling..." : "Enroll"}
+                                </button>
                         )}
                         {isOwner && (
                             <div className="d-flex gap-2">

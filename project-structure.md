@@ -575,6 +575,7 @@ python-dotenv
       - 📄 images_bmNaFyn.png
     - 📁 module_files/
       - 📄 Academic_Transcript.pdf
+      - 📄 Resume_Xu_Zihan.pdf
     - 📁 profile_pics/
       - 📄 cat-pfp-tie-cat--tie-cat.webp
       - 📄 default.jpg
